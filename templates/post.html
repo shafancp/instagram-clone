@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Add Post - Instagram Clone{% endblock %}
+
+{% block content %}
+<div class="flex flex-col items-center justify-center min-h-[60vh]">
+    <h2 class="text-3xl font-bold mb-6">Add a New Post</h2>
+    <form id="post-form" method="POST" enctype="multipart/form-data" class="w-full max-w-md space-y-4">
+        <div>
+            <label for="image-upload" class="block mb-1 cursor-pointer flex items-center justify-center w-28 h-28 border-2 border-dashed border-gray-400 rounded-lg mx-auto hover:border-blue-600 hover:text-blue-600 transition-colors duration-200">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+            </label>
+            <input type="file" id="image-upload" name="image" accept="image/png, image/jpeg" required class="hidden" />
+            <div id="image-preview" class="mt-2 flex justify-center"></div>
+            <p id="file-error" class="text-red-500 text-sm text-center mt-1 hidden"></p>
+        </div>
+        <div>
+            <label for="caption" class="block mb-1 font-semibold">Caption:</label>
+            <textarea id="caption" name="caption" rows="3" class="border p-2 rounded w-full" placeholder="Write something..." required></textarea>
+        </div>
+        <div class="flex justify-center">
+            <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Post</button>
+        </div>
+    </form>
+</div>
+
+<!-- Alert Modal -->
+<div id="alert-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-6 max-w-sm w-full mx-4">
+        <h3 class="text-lg font-semibold mb-4" id="alert-title">Alert</h3>
+        <p id="alert-message"></p>
+        <button onclick="document.getElementById('alert-modal').classList.add('hidden')" 
+                class="mt-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+            OK
+        </button>
+    </div>
+</div>
+
+<script>
+    // Image preview and validation
+    const imageUpload = document.getElementById('image-upload');
+    const imagePreview = document.getElementById('image-preview');
+    const fileError = document.getElementById('file-error');
+    const postForm = document.getElementById('post-form');
+
+    imageUpload.addEventListener('change', () => {
+        imagePreview.innerHTML = '';
+        fileError.textContent = '';
+        fileError.classList.add('hidden');
+        
+        const file = imageUpload.files[0];
+        if (file) {
+            // Validate file type
+            const validTypes = ['image/jpeg', 'image/png'];
+            if (!validTypes.includes(file.type)) {
+                fileError.textContent = 'Only JPG/JPEG and PNG images are allowed';
+                fileError.classList.remove('hidden');
+                imageUpload.value = ''; // Clear the invalid file
+                return;
+            }
+
+            // Validate file size (optional - 5MB limit)
+            if (file.size > 5 * 1024 * 1024) {
+                fileError.textContent = 'Image must be less than 5MB';
+                fileError.classList.remove('hidden');
+                imageUpload.value = '';
+                return;
+            }
+
+            // Create preview
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.className = 'max-w-full max-h-64 rounded mx-auto';
+            imagePreview.appendChild(img);
+        }
+    });
+
+    // Form submission with error handling
+    postForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const submitButton = this.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.innerHTML = 'Posting...';
+        
+        try {
+            const formData = new FormData(this);
+            const response = await fetch('/post', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (response.redirected) {
+                window.location.href = response.url;
+            } else {
+                const result = await response.json();
+                if (result.error) {
+                    showAlert(result.error);
+                }
+            }
+        } catch (error) {
+            showAlert("Network error occurred. Please try again.");
+        } finally {
+            submitButton.disabled = false;
+            submitButton.innerHTML = 'Post';
+        }
+    });
+
+    function showAlert(message) {
+        const modal = document.getElementById('alert-modal');
+        document.getElementById('alert-message').textContent = message;
+        modal.classList.remove('hidden');
+    }
+</script>
+{% endblock %}

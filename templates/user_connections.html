@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {% if connection_type == "followers" %}
+        Followers - {{ user.Username }}
+    {% else %}
+        Following - {{ user.Username }}
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="bg-white p-6 rounded shadow max-w-4xl mx-auto">
+    <h2 class="text-2xl font-semibold mb-6">
+        {% if connection_type == "followers" %}
+            Followers
+        {% else %}
+            Following
+        {% endif %}
+    </h2>
+    <input type="text" id="search-input" placeholder="Search users..." class="border p-2 rounded w-full max-w-md mb-4" autocomplete="off" />
+    {% if users and users|length > 0 %}
+    <ul id="user-list" class="space-y-4">
+        {% for u in users %}
+        <li class="flex items-center justify-between space-x-4">
+            <div class="flex items-center space-x-4">
+                <img src="{% if u.profilePicURL and u.profilePicURL != '' %}{{ u.profilePicURL }}{% else %}/static/default-profile.png{% endif %}" alt="Profile Picture" class="w-12 h-12 rounded-full object-cover" />
+                <div>
+                    <a href="/user-profile/{{ u.id }}" class="text-lg font-semibold hover:underline">{{ u.Username }}</a>
+                    <p class="text-gray-600">{{ u.fullName }}</p>
+                </div>
+            </div>
+            <button class="px-3 py-1 rounded hover:bg-gray-300 follow-btn {% if u.is_following %}bg-transparent text-gray-700 border border-gray-400{% else %}bg-blue-600 text-white{% endif %}" data-user-id="{{ u.id }}">
+                {% if u.is_following %}Following{% else %}Follow{% endif %}
+            </button>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-gray-600">No users found.</p>
+    {% endif %}
+</div>
+
+<script>
+    const searchInput = document.getElementById('search-input');
+    const userList = document.getElementById('user-list');
+    const users = Array.from(userList ? userList.children : []);
+
+    function filterUsers() {
+        const query = searchInput.value.toLowerCase();
+        users.forEach(li => {
+            const username = li.querySelector('a').textContent.toLowerCase();
+            const fullName = li.querySelector('p').textContent.toLowerCase();
+            if (username.includes(query) || fullName.includes(query)) {
+                li.style.display = '';
+            } else {
+                li.style.display = 'none';
+            }
+        });
+    }
+
+    searchInput.addEventListener('input', filterUsers);
+
+    async function toggleFollow(userId, button) {
+        let action = button.textContent.trim().toLowerCase();
+        // Map "following" button text to "unfollow" action
+        if (action === "following") {
+            action = "unfollow";
+        }
+        try {
+            const response = await fetch(`/api/${action}-user`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId })
+            });
+            if (!response.ok) {
+                throw new Error('Failed to update follow status');
+            }
+            if (action === 'follow') {
+                button.textContent = 'Following';
+                button.classList.remove('bg-blue-600', 'text-white');
+                button.classList.add('bg-transparent', 'text-gray-700', 'border', 'border-gray-400');
+            } else {
+                button.textContent = 'Follow';
+                button.classList.add('bg-blue-600', 'text-white');
+                button.classList.remove('bg-transparent', 'text-gray-700', 'border', 'border-gray-400');
+            }
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    document.querySelectorAll('.follow-btn').forEach(button => {
+        button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const userId = button.getAttribute('data-user-id');
+            toggleFollow(userId, button);
+        });
+    });
+</script>
+{% endblock %}

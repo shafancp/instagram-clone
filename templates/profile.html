@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile - Instagram Clone{% endblock %}
+
+{% block content %}
+<style>
+    .comment-profile-pic {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    .comment-item {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    .comment-username {
+        font-weight: 600;
+    }
+</style>
+<div class="bg-white p-6 rounded shadow max-w-4xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center space-x-6">
+            <img src="{% if user.profilePicURL and user.profilePicURL != '' %}{{ user.profilePicURL }}{% else %}/static/default-profile.png{% endif %}" alt="Profile Picture" class="w-24 h-24 rounded-full object-cover" />
+            <div>
+                <p class="text-xl font-semibold">{{ user.Username }}</p>
+                <div class="flex space-x-6 mt-4 text-center">
+                    <div>
+                        <p class="font-bold inline">{{ posts|length if posts else 0 }}</p>
+                        <span> post</span>
+                    </div>
+                    <div>
+                        <a href="/user-connections/{{ user.id }}/followers" class="inline">
+                            <span class="font-bold">{{ user.followersCount or 0 }}</span>
+                            <span class="font-normal"> followers</span>
+                        </a>
+                    </div>
+                    <div>
+                        <a href="/user-connections/{{ user.id }}/following" class="inline">
+                            <span class="font-bold">{{ user.followingCount or 0 }}</span>
+                            <span class="font-normal"> following</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="mt-6">
+                    <p class="text-gray-600">{{ user.fullName }}</p>
+                    {% if user.bio %}
+                    <p class="mt-1 text-gray-700 whitespace-pre-wrap">{{ user.bio }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div>
+            <a href="/edit-profile" class="inline-block px-4 py-2 rounded hover:bg-gray-200">Edit Profile</a>
+        </div>
+    </div>
+    <hr class="my-6 border-gray-300" />
+    <div>
+        <h3 class="text-xl font-semibold mb-4">Posts</h3>
+        {% if posts and posts|length > 0 %}
+        <div class="grid grid-cols-3 gap-4">
+            {% for post in posts %}
+            <img src="{{ post.imageURL }}" alt="Post Image" class="w-full aspect-square object-cover rounded cursor-pointer post-thumbnail" data-post-id="{{ post.get('id', '') }}" data-caption="{{ post.caption }}" />
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-gray-600">No posts yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Modal for post details and comments -->
+<div id="post-modal" class="fixed inset-0 bg-black bg-opacity-70 flex justify-center items-center hidden z-50 p-4">
+    <div class="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col md:flex-row relative">
+        <button id="modal-close" class="absolute top-3 right-3 px-3 py-1 text-gray-700 hover:text-gray-900 z-50 text-lg font-semibold rounded focus:outline-none focus:ring-2 focus:ring-gray-400 flex items-center justify-center" aria-label="Cancel" style="width: 32px; height: 32px; line-height: 1;">
+            &#x2715;
+        </button>
+        <button id="modal-delete" class="absolute top-3 right-14 text-red-600 hover:underline z-50 text-sm font-semibold bg-transparent border-none px-0 py-0 focus:outline-none focus:ring-0 flex items-center justify-center" style="height: 32px; line-height: 1;">
+            Delete Post
+        </button>
+        <div class="md:w-1/2 p-6 overflow-auto border-b md:border-b-0 md:border-r">
+            <img id="modal-image" src="" alt="Post Image" class="w-full aspect-square object-cover rounded mb-4" />
+            <p id="modal-caption" class="text-gray-800 text-base leading-relaxed"></p>
+        </div>
+        <div class="md:w-1/2 p-6 flex flex-col overflow-auto">
+            <h4 class="font-semibold mb-4 text-lg border-b border-gray-300 pb-2">Comments</h4>
+            <form id="modal-comment-form" class="mb-4 flex flex-col space-y-1">
+                <input type="text" id="modal-comment-input" name="comment" placeholder="Add a comment..." maxlength="200" class="flex-grow border-b border-gray-400 focus:outline-none focus:border-blue-600 text-sm" required />
+                <div class="flex justify-between items-center">
+                    <span id="modal-char-count" class="text-xs text-gray-500">200 characters remaining</span>
+                    <button type="submit" id="modal-post-button" class="text-blue-600 font-semibold hidden text-sm">Post</button>
+                </div>
+            </form>
+
+            <script>
+                const commentInput = document.getElementById('modal-comment-input');
+                const postButton = document.getElementById('modal-post-button');
+                const charCount = document.getElementById('modal-char-count');
+
+                // Initialize character count on page load
+                charCount.textContent = ``;
+                charCount.style.display = 'none';
+
+                commentInput.addEventListener('input', () => {
+                    const remaining = 200 - commentInput.value.length;
+                    if (commentInput.value.trim().length > 0) {
+                        charCount.style.display = 'inline';
+                        charCount.textContent = `${remaining} characters remaining`;
+                        postButton.classList.remove('hidden');
+                    } else {
+                        charCount.style.display = 'none';
+                        charCount.textContent = ``;
+                        postButton.classList.add('hidden');
+                    }
+                });
+            </script>
+            <div id="modal-comment-list" class="flex-grow space-y-2 text-black overflow-y-auto max-h-[60vh]">
+                <!-- Comments will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const postModal = document.getElementById('post-modal');
+    const modalImage = document.getElementById('modal-image');
+    const modalCaption = document.getElementById('modal-caption');
+    const modalCommentList = document.getElementById('modal-comment-list');
+    const modalCommentForm = document.getElementById('modal-comment-form');
+    const modalCommentInput = document.getElementById('modal-comment-input');
+    const modalCloseBtn = document.getElementById('modal-close');
+    let currentPostId = null;
+
+    async function fetchComments(postId) {
+        try {
+            if (!postId) {
+                console.error('No postId provided to fetchComments');
+                return [];
+            }
+            const response = await fetch(`/api/get-comments/${postId}?limit=100&offset=0`);
+            if (!response.ok) {
+                console.error('Failed to fetch comments:', response.status);
+                return [];
+            }
+            const data = await response.json();
+            if (!data || !data.comments) {
+                console.error('Invalid comments data:', data);
+                return [];
+            }
+            return data.comments;
+        } catch (error) {
+            console.error('Error fetching comments:', error);
+            return [];
+        }
+    }
+
+            function renderComments(comments) {
+                modalCommentList.innerHTML = '';
+                comments.forEach(comment => {
+                    const p = document.createElement('p');
+                    p.classList.add('text-black', 'comment-item');
+                    const profilePicUrl = comment.userProfilePicURL || '/static/default-profile.png';
+                    const username = comment.username || 'Unknown';
+                    const timeAgo = timeSince(new Date(comment.createdAt));
+                    p.innerHTML = `
+                        <img src="${profilePicUrl}" alt="${username} profile picture" class="comment-profile-pic" />
+                        <span class="comment-username">${username}</span>: ${comment.comment} <span class="text-gray-500 text-xs ml-2">${timeAgo}</span>
+                    `;
+                    modalCommentList.appendChild(p);
+                });
+
+                // Helper function to calculate relative time
+                function timeSince(date) {
+                    const seconds = Math.floor((new Date() - date) / 1000);
+                    let interval = Math.floor(seconds / 31536000);
+                    if (interval >= 1) return interval + " year" + (interval > 1 ? "s" : "") + " ago";
+                    interval = Math.floor(seconds / 2592000);
+                    if (interval >= 1) return interval + " month" + (interval > 1 ? "s" : "") + " ago";
+                    interval = Math.floor(seconds / 86400);
+                    if (interval >= 1) return interval + " day" + (interval > 1 ? "s" : "") + " ago";
+                    interval = Math.floor(seconds / 3600);
+                    if (interval >= 1) return interval + " hour" + (interval > 1 ? "s" : "") + " ago";
+                    interval = Math.floor(seconds / 60);
+                    if (interval >= 1) return interval + " minute" + (interval > 1 ? "s" : "") + " ago";
+                    return "just now";
+                }
+            }
+
+    async function loadPostDetails(postId, imageUrl, caption) {
+        currentPostId = postId;
+        modalImage.src = imageUrl;
+        modalCaption.textContent = caption;
+        postModal.classList.remove('hidden');
+        const comments = await fetchComments(postId);
+        renderComments(comments);
+    }
+
+    document.querySelectorAll('.post-thumbnail').forEach(img => {
+        img.addEventListener('click', () => {
+            const postId = img.getAttribute('data-post-id');
+            console.log('Post thumbnail clicked, postId:', postId);
+            const imageUrl = img.src;
+            const caption = img.getAttribute('data-caption') || '';
+            loadPostDetails(postId, imageUrl, caption);
+        });
+    });
+
+    modalCloseBtn.addEventListener('click', () => {
+        postModal.classList.add('hidden');
+        currentPostId = null;
+        modalCommentList.innerHTML = '';
+        modalCommentInput.value = '';
+    });
+
+    modalCommentForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentPostId) return;
+        const commentText = modalCommentInput.value.trim();
+        if (!commentText || commentText.length > 200) return;
+
+        try {
+            const response = await fetch('/api/add-comment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ postId: currentPostId, comment: commentText })
+            });
+            const data = await response.json();
+            if (response.ok) {
+                // Fetch current user's profile info to display comment correctly
+                const userResponse = await fetch('/api/get-current-user');
+                let currentUser = { Username: 'You', profilePicURL: '/static/default-profile.png' };
+                if (userResponse.ok) {
+                    currentUser = await userResponse.json();
+                }
+
+                const p = document.createElement('p');
+                p.classList.add('text-black', 'comment-item');
+                p.innerHTML = `
+                    <img src="${currentUser.profilePicURL || '/static/default-profile.png'}" alt="${currentUser.Username} profile picture" class="comment-profile-pic" />
+                    <span class="comment-username">${currentUser.Username || 'You'}</span>: ${commentText}
+                `;
+                modalCommentList.insertBefore(p, modalCommentList.firstChild);
+                modalCommentInput.value = '';
+            } else {
+                alert(data.error || 'Failed to add comment');
+            }
+        } catch (error) {
+            alert('Error adding comment: ' + error.message);
+        }
+    });
+
+    const modalDeleteBtn = document.getElementById('modal-delete');
+    modalDeleteBtn.addEventListener('click', async () => {
+        if (!currentPostId) return;
+        if (!confirm('Are you sure you want to delete this post?')) return;
+
+        try {
+            const response = await fetch(`/api/delete-post/${currentPostId}`, {
+                method: 'DELETE',
+            });
+            const data = await response.json();
+            if (response.ok) {
+                // Remove post thumbnail from grid
+                const postThumbnail = document.querySelector(`.post-thumbnail[data-post-id="${currentPostId}"]`);
+                if (postThumbnail) {
+                    postThumbnail.remove();
+                }
+                // Close modal
+                postModal.classList.add('hidden');
+                currentPostId = null;
+                modalCommentList.innerHTML = '';
+                modalCommentInput.value = '';
+                alert('Post deleted successfully');
+                // Reload the page to update post count
+                window.location.reload();
+            } else {
+                alert(data.detail || 'Failed to delete post');
+            }
+        } catch (error) {
+            alert('Error deleting post: ' + error.message);
+        }
+    });
+
+    // Optional: close modal when clicking outside of it
+    postModal.addEventListener('click', (e) => {
+        if (e.target === postModal) {
+            postModal.classList.add('hidden');
+            currentPostId = null;
+            modalCommentList.innerHTML = '';
+            modalCommentInput.value = '';
+        }
+    });
+</script>
+{% endblock %}

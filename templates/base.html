@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-50">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Instagram Clone{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="h-full flex">
+     <!-- Left Sidebar -->
+     <nav class="w-1/5 bg-white border-r border-gray-300 p-6 flex flex-col h-full">
+        <h1 class="mb-8">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Instagram_logo.svg/512px-Instagram_logo.svg.png?20160616034027" alt="Instagram Logo" width="128" height="128" />
+        </h1>
+        <div class="flex flex-col space-y-6">
+            <a href="/" class="flex items-center space-x-2 px-4 py-2 rounded hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-600" fill="currentColor" viewBox="0 0 24 24" stroke="none" stroke-width="2">
+                    <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span>Home</span>
+            </a>
+            <a href="/search" class="flex items-center space-x-2 px-4 py-2 rounded hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Search</span>
+            </a>
+            <a href="/post" class="flex items-center space-x-2 px-4 py-2 rounded hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span>Create</span>
+            </a>
+            <a href="/profile" class="flex items-center space-x-2 px-4 py-2 rounded hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="7" r="4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.5 21a6.5 6.5 0 0113 0" />
+                </svg>
+                <span>Profile</span>
+            </a>
+        </div>
+        <div class="mt-auto">
+            <button id="logout-link" class="w-full text-red-600 bg-transparent hover:bg-transparent hover:underline focus:outline-none focus:ring-0 px-0 py-0 rounded-none">
+                Logout
+            </button>
+        </div>
+    </nav>
+
+    <!-- Right Content -->
+    <main class="flex-1 p-6 overflow-auto">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <script type="module" src="/static/firebase-login.js"></script>
+</body>
+</html>

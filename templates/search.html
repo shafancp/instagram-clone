@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Search Users - Instagram Clone{% endblock %}
+
+{% block content %}
+<h2 class="text-3xl font-bold mb-6">Search</h2>
+<form id="search-form" class="mb-6" onsubmit="return false;">
+    <input type="text" id="search-input" name="q" placeholder="Search by full name or username" class="border p-2 rounded w-full max-w-md" autocomplete="off" />
+</form>
+<div id="search-results" class="max-w-md space-y-4"></div>
+
+<script>
+    const input = document.getElementById('search-input');
+    const resultsDiv = document.getElementById('search-results');
+    let debounceTimeout = null;
+    let currentUserId = null;
+
+    // Get current user ID from server (you might need to pass this from your backend)
+    async function getCurrentUserId() {
+        try {
+            const response = await fetch('/api/current-user-id');
+            if (response.ok) {
+                const data = await response.json();
+                return data.userId;
+            }
+            return null;
+        } catch (error) {
+            console.error('Error getting current user ID:', error);
+            return null;
+        }
+    }
+
+    async function toggleFollow(userId, button) {
+        const action = button.textContent.trim().toLowerCase();
+        try {
+            const response = await fetch(`/api/${action}-user`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId })
+            });
+            if (!response.ok) {
+                throw new Error('Failed to update follow status');
+            }
+            if (action === 'follow') {
+                button.textContent = 'Unfollow';
+                button.classList.remove('bg-blue-600', 'text-white');
+                button.classList.add('bg-transparent', 'text-gray-700', 'border', 'border-gray-400');
+            } else {
+                button.textContent = 'Follow';
+                button.classList.add('bg-blue-600', 'text-white');
+                button.classList.remove('bg-transparent', 'text-gray-700', 'border', 'border-gray-400');
+            }
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function performSearch(query) {
+        if (!query) {
+            resultsDiv.innerHTML = '';
+            return;
+        }
+        
+        // Get current user ID if not already set
+        if (!currentUserId) {
+            currentUserId = await getCurrentUserId();
+        }
+        
+        resultsDiv.innerHTML = '<p class="text-gray-600">Searching...</p>';
+
+        try {
+            const response = await fetch(`/api/search-users?q=${encodeURIComponent(query)}`);
+            if (!response.ok) {
+                throw new Error('Search failed');
+            }
+            const users = await response.json();
+            if (users.length === 0) {
+                resultsDiv.innerHTML = '<p class="text-gray-600">No users found.</p>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = users.map(user => {
+                const isCurrentUser = user.id === currentUserId;
+                const isFollowing = user.isFollowing;
+                const showFollowButton = !isCurrentUser;
+                
+                let buttonHtml = '';
+                if (showFollowButton) {
+                    const buttonClass = isFollowing ? 'bg-transparent text-gray-700 border border-gray-400' : 'bg-blue-600 text-white';
+                    const buttonText = isFollowing ? 'Unfollow' : 'Follow';
+                    buttonHtml = `
+                        <button class="px-3 py-1 rounded hover:bg-gray-300 ${buttonClass}" data-user-id="${user.id}">
+                            ${buttonText}
+                        </button>
+                    `;
+                }
+                
+                const redirectUrl = isCurrentUser ? '/profile' : `/user-profile/${user.id}`;
+                
+                return `
+                <div class="flex items-center justify-between p-2 border rounded hover:bg-gray-100">
+                    <div class="flex items-center space-x-4 cursor-pointer" onclick="window.location.href='${redirectUrl}'">
+                        <img src="${user.profilePicURL || '/static/default-profile.png'}" alt="Profile Pic" class="w-12 h-12 rounded-full object-cover" />
+                        <div>
+                            <p class="font-semibold">${user.username}</p>
+                            <p class="text-gray-600 text-sm">${user.fullName}</p>
+                        </div>
+                    </div>
+                    ${buttonHtml}
+                </div>
+                `;
+            }).join('');
+
+            // Add event listeners to follow buttons
+            document.querySelectorAll('#search-results button').forEach(button => {
+                button.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    const userId = button.getAttribute('data-user-id');
+                    toggleFollow(userId, button);
+                });
+            });
+        } catch (error) {
+            resultsDiv.innerHTML = `<p class="text-red-600">Error: ${error.message}</p>`;
+        }
+    }
+
+    // Initialize current user ID when page loads
+    document.addEventListener('DOMContentLoaded', async () => {
+        currentUserId = await getCurrentUserId();
+    });
+
+    input.addEventListener('input', () => {
+        clearTimeout(debounceTimeout);
+        debounceTimeout = setTimeout(() => {
+            performSearch(input.value.trim());
+        }, 300);
+    });
+</script>
+{% endblock %}

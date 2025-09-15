@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Profile - Instagram Clone{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto p-6 bg-white rounded-lg shadow-md">
+    <h2 class="text-3xl font-extrabold mb-6 text-center text-gray-800">Edit Profile</h2>
+    {% if error %}
+    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6" role="alert">
+        <strong class="font-semibold">Error:</strong>
+        <span class="block sm:inline">{{ error }}</span>
+    </div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="space-y-6">
+        <div class="mb-6 flex flex-col items-center">
+            <label for="profilePicInput" class="cursor-pointer flex flex-col items-center">
+                <img src="{{ user.profilePicURL or '/static/default-profile.png' }}" 
+                     alt="Profile Picture" 
+                     class="w-28 h-28 rounded-full object-cover border-4 border-gray-300 hover:opacity-90 transition-opacity duration-300" />
+                <p class="text-blue-600 text-center mt-3 font-medium hover:underline">Change Profile Photo</p>
+            </label>
+            <input type="file" 
+                   id="profilePicInput" 
+                   name="profilePic" 
+                   accept="image/*" 
+                   class="hidden" 
+                   onchange="previewImage(this)" />
+            {% if user.profilePicURL %}
+            <div class="mt-3">
+                <a href="#" id="removeProfilePicLink" class="text-red-600 font-semibold hover:text-red-800 transition-colors duration-300 cursor-pointer">Remove profile picture</a>
+                <input type="hidden" name="removeProfilePic" id="removeProfilePicInput" value="false" />
+            </div>
+            {% endif %}
+        </div>
+        <div>
+            <label for="fullName" class="block font-semibold mb-2 text-gray-700">Full Name</label>
+            <input type="text" id="fullName" name="fullName" value="{{ fullName or user.fullName }}" required class="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+            <label for="username" class="block font-semibold mb-2 text-gray-700">Username</label>
+            <input type="text" id="username" name="username" value="{{ username or user.Username }}" required class="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+            <label for="bio" class="block font-semibold mb-2 text-gray-700">Bio</label>
+            <textarea id="bio" name="bio" rows="4" class="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none">{{ bio or user.bio }}</textarea>
+        </div>
+        <div class="flex space-x-4">
+            <button type="submit" class="flex-1 bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors duration-300 focus:outline-none focus:ring-4 focus:ring-blue-300">Save Changes</button>
+            <a href="/profile" class="flex-1 text-center bg-gray-300 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-400 transition-colors duration-300 focus:outline-none focus:ring-4 focus:ring-gray-300">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    function previewImage(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Update the image preview
+                document.querySelector('label[for="profilePicInput"] img').src = e.target.result;
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    // Trigger file input when clicking on the profile picture or text
+    document.querySelector('label[for="profilePicInput"]').addEventListener('click', function(e) {
+        e.preventDefault();
+        document.getElementById('profilePicInput').click();
+    });
+
+    // Handle remove profile picture link click
+    const removeProfilePicLink = document.getElementById('removeProfilePicLink');
+    if (removeProfilePicLink) {
+        removeProfilePicLink.addEventListener('click', function(e) {
+            e.preventDefault();
+            // Set hidden input value to true
+            document.getElementById('removeProfilePicInput').value = 'true';
+            // Submit the form
+            this.closest('form').submit();
+        });
+    }
+</script>
+{% endblock %}
